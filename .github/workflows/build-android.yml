@@ -1,48 +1,46 @@
 
-name: Build Himma V21 APK
+name: Build مدارس الهمة العلمية الأهلية APK
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-    paths:
-      - 'himma-v21-pwa-capacitor.zip'
-      - '.github/workflows/build-android.yml'
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  build-android:
+    name: Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - name: Download project
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
+          cache: npm
+          cache-dependency-path: source/himma-deploy/package.json
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
-          accept-android-sdk-licenses: true
 
-      - name: Extract V21 project
-        run: unzip -q himma-v21-pwa-capacitor.zip -d source
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
 
-      - name: Install dependencies
+      - name: Install project dependencies
         working-directory: source/himma-deploy
         run: npm install
 
@@ -50,7 +48,11 @@ jobs:
         working-directory: source/himma-deploy
         run: npx cap add android
 
-      - name: Sync Android
+      - name: Generate school app icons
+        working-directory: source/himma-deploy
+        run: npx capacitor-assets generate --android
+
+      - name: Sync Capacitor
         working-directory: source/himma-deploy
         run: npx cap sync android
 
@@ -63,7 +65,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: himma-v21-debug-apk
+          name: Al-Himma-Scientific-Schools-APK
           path: source/himma-deploy/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
