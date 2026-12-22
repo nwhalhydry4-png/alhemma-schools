@@ -1,0 +1,70 @@
+name: Build Himma V21 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'himma-v21-pwa-capacitor.zip'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract V21 project
+        run: unzip -q himma-v21-pwa-capacitor.zip -d source
+
+      - name: Install project dependencies
+        working-directory: source/himma-deploy
+        run: npm install
+
+      - name: Add Android platform
+        working-directory: source/himma-deploy
+        run: npx cap add android
+
+      - name: Sync Android
+        working-directory: source/himma-deploy
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: source/himma-deploy/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: himma-v21-debug-apk
+          path: source/himma-deploy/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
