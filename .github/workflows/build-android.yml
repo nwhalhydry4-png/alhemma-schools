@@ -1,5 +1,5 @@
 
-name: Build مدارس الهمة العلمية الأهلية APK
+name: Build Al-Himma Scientific Schools APK
 
 on:
   workflow_dispatch:
@@ -12,25 +12,31 @@ permissions:
 
 jobs:
   build-android:
-    name: Build Android APK
+    name: Build مدارس الهمة العلمية الأهلية
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download project
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify and extract project
+        run: |
+          test -f himma-v21-pwa-capacitor.zip
+          unzip -o himma-v21-pwa-capacitor.zip -d .
+          test -f himma-deploy/package.json
+          test -f himma-deploy/capacitor.config.json
+          test -f himma-deploy/assets/icon-only.png
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: source/himma-deploy/package.json
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -40,24 +46,36 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
           yes | sdkmanager --licenses
 
+      - name: Set official school app name
+        working-directory: himma-deploy
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = 'capacitor.config.json';
+          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+          config.appId = 'com.alhimma.scientificschools';
+          config.appName = 'مدارس الهمة العلمية الأهلية';
+          fs.writeFileSync(path, JSON.stringify(config, null, 2) + '\n');
+          NODE
+
       - name: Install project dependencies
-        working-directory: source/himma-deploy
+        working-directory: himma-deploy
         run: npm install
 
       - name: Add Android platform
-        working-directory: source/himma-deploy
+        working-directory: himma-deploy
         run: npx cap add android
 
       - name: Generate school app icons
-        working-directory: source/himma-deploy
+        working-directory: himma-deploy
         run: npx capacitor-assets generate --android
 
       - name: Sync Capacitor
-        working-directory: source/himma-deploy
+        working-directory: himma-deploy
         run: npx cap sync android
 
       - name: Build APK
-        working-directory: source/himma-deploy/android
+        working-directory: himma-deploy/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -66,6 +84,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Al-Himma-Scientific-Schools-APK
-          path: source/himma-deploy/android/app/build/outputs/apk/debug/app-debug.apk
+          path: himma-deploy/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
