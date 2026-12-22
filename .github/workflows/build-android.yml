@@ -1,5 +1,5 @@
 
-name: Al-Himma Scientific Schools APK
+name: Build Al-Himma Scientific Schools APK
 
 on:
   workflow_dispatch:
