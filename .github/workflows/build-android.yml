@@ -1,4 +1,4 @@
-name: Build Al-Himma Android APK with FCM v41
+name: Build Al-Himma Android APK with FCM v42
 
 on:
   workflow_dispatch:
@@ -19,11 +19,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract and verify v41 project
+      - name: Extract and verify v42 project
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="himma-v41-unread-import.zip"
+          ARCHIVE="himma-v42-unread-table.zip"
           PROJECT_DIR="build-src/himma-v35-native-push"
 
           test -f "$ARCHIVE" || {
@@ -80,6 +80,59 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
 
+      - name: Set app name and large clear icon
+        working-directory: build-src/himma-v35-native-push
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages pillow
+          python3 <<'PY'
+          import glob, math, os, re
+          from PIL import Image
+          res = 'android/app/src/main/res'
+          name = 'مدارس الهمة العلمية الأهلية'
+
+          p = res + '/values/strings.xml'
+          s = open(p, encoding='utf-8').read()
+          for key in ('app_name', 'title_activity_main'):
+              s = re.sub(r'(<string name="%s">).*?(</string>)' % key, lambda m: m[1] + name + m[2], s)
+          open(p, 'w', encoding='utf-8').write(s)
+
+          # الشعار بدون الكتابة حتى يظهر كبيراً
+          logo = Image.open('public/icon.jpg').convert('RGB').crop((170, 118, 475, 445))
+          w, h = logo.size
+          px = logo.load()
+          radius = max(math.hypot(x - w / 2, y - h / 2) for y in range(h) for x in range(w) if min(px[x, y]) < 230)
+
+          def icon(size, r):
+              k = size * r / radius
+              img = logo.resize((round(w * k), round(h * k)), Image.LANCZOS)
+              out = Image.new('RGB', (size, size), 'white')
+              out.paste(img, ((size - img.width) // 2, (size - img.height) // 2))
+              return out
+
+          for d, f in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
+              folder = f'{res}/mipmap-{d}'
+              os.makedirs(folder, exist_ok=True)
+              for old in glob.glob(folder + '/ic_launcher*'):
+                  os.remove(old)
+              icon(round(108 * f), 35 / 108).save(folder + '/ic_launcher_foreground.png')
+              legacy = icon(round(48 * f), 0.49)
+              legacy.save(folder + '/ic_launcher.png')
+              legacy.save(folder + '/ic_launcher_round.png')
+
+          xml = """<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@android:color/white"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          """
+          os.makedirs(res + '/mipmap-anydpi-v26', exist_ok=True)
+          for n in ('ic_launcher', 'ic_launcher_round'):
+              open(f'{res}/mipmap-anydpi-v26/{n}.xml', 'w', encoding='utf-8').write(xml)
+          print('App name and icon updated.')
+          PY
+
       - name: Configure Firebase Android FCM
         working-directory: build-src/himma-v35-native-push
         env:
@@ -122,7 +175,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Al-Himma-Scientific-Schools-APK-FCM-v41
+          name: Al-Himma-Scientific-Schools-APK-FCM-v42
           path: build-src/himma-v35-native-push/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
