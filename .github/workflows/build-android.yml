@@ -1,4 +1,4 @@
-name: Build Al-Himma Android APK with FCM v35
+name: Build Al-Himma Android APK with FCM v40
 
 on:
   workflow_dispatch:
@@ -19,17 +19,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify and extract v35 project
+      - name: Extract and verify v40 project
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="himma-v35-native-push-configured.zip"
+          ARCHIVE="himma-v40-remember-push.zip"
           PROJECT_DIR="build-src/himma-v35-native-push"
 
-          if [ ! -f "$ARCHIVE" ]; then
-            echo "Missing $ARCHIVE in the repository root. Check the uploaded ZIP filename." >&2
+          test -f "$ARCHIVE" || {
+            echo "Missing $ARCHIVE in the repository root." >&2
             exit 1
-          fi
+          }
 
           mkdir -p build-src
           unzip -q -o "$ARCHIVE" -d build-src
@@ -37,12 +37,13 @@ jobs:
           test -f "$PROJECT_DIR/package.json"
           test -f "$PROJECT_DIR/capacitor.config.json"
           test -f "$PROJECT_DIR/native-push-entry.js"
-          test -f "$PROJECT_DIR/google-services.json"
+          test -f "$PROJECT_DIR/public/index.html"
+          test -f "$PROJECT_DIR/push.gs"
           test -f "$PROJECT_DIR/assets/icon-only.png"
           test -f "$PROJECT_DIR/assets/icon-foreground.png"
           test -f "$PROJECT_DIR/assets/icon-background.png"
 
-          echo "V35 project extracted and required files found."
+          node -e "const c=require('./' + '$PROJECT_DIR' + '/capacitor.config.json'); if(c.appId!=='com.alhimma.scientificschools') process.exit(1); console.log('Capacitor package ID verified.')"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -70,7 +71,7 @@ jobs:
           npm install --no-audit --no-fund
           npm run build:native-push
 
-      - name: Add Android platform and sync Capacitor plugins
+      - name: Add Android platform and sync Capacitor
         working-directory: build-src/himma-v35-native-push
         shell: bash
         run: |
@@ -79,13 +80,20 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
 
-      - name: Install and verify Firebase Android configuration
+      - name: Configure Firebase Android FCM
         working-directory: build-src/himma-v35-native-push
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            echo "Missing GitHub Actions secret GOOGLE_SERVICES_JSON_BASE64." >&2
+            exit 1
+          fi
+
           mkdir -p android/app
-          cp google-services.json android/app/google-services.json
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
 
           node <<'NODE'
           const fs = require('node:fs');
@@ -95,10 +103,10 @@ jobs:
           const packageName = config.client?.[0]?.client_info?.android_client_info?.package_name;
 
           if (projectId !== 'al-himma-scientific-schools') {
-            throw new Error(`Unexpected Firebase project_id: ${projectId}`);
+            throw new Error(`Unexpected Firebase project: ${projectId}`);
           }
           if (packageName !== 'com.alhimma.scientificschools') {
-            throw new Error(`Unexpected Android package name: ${packageName}`);
+            throw new Error(`Unexpected Android package: ${packageName}`);
           }
           console.log('Firebase Android configuration verified.');
           NODE
@@ -114,7 +122,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Al-Himma-Scientific-Schools-APK-FCM-v35
+          name: Al-Himma-Scientific-Schools-APK-FCM-v40
           path: build-src/himma-v35-native-push/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
