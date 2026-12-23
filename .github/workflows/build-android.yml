@@ -1,4 +1,4 @@
-name: Build Al-Himma Android APK with FCM v40
+name: Build Al-Himma Android APK with FCM v41
 
 on:
   workflow_dispatch:
@@ -19,11 +19,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract and verify v40 project
+      - name: Extract and verify v41 project
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="himma-v40-remember-push.zip"
+          ARCHIVE="himma-v41-unread-import.zip"
           PROJECT_DIR="build-src/himma-v35-native-push"
 
           test -f "$ARCHIVE" || {
@@ -122,7 +122,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Al-Himma-Scientific-Schools-APK-FCM-v40
+          name: Al-Himma-Scientific-Schools-APK-FCM-v41
           path: build-src/himma-v35-native-push/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
